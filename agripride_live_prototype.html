@@ -1,0 +1,1226 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080C14;
+    --surface: #0E1520;
+    --surface2: #141C2B;
+    --surface3: #1A2438;
+    --border: #1E2D45;
+    --border2: #243552;
+    --scout: #00C896;
+    --scout-dim: rgba(0,200,150,0.12);
+    --guardian: #F5A623;
+    --guardian-dim: rgba(245,166,35,0.12);
+    --hunter: #7B68EE;
+    --hunter-dim: rgba(123,104,238,0.12);
+    --guard: #FF4757;
+    --guard-dim: rgba(255,71,87,0.10);
+    --cycle: #00B8D9;
+    --text: #E8EDF5;
+    --text2: #8A9BB5;
+    --text3: #4A5A72;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Sora', sans-serif;
+    --radius: 10px;
+    --glow-scout: 0 0 20px rgba(0,200,150,0.3);
+    --glow-guardian: 0 0 20px rgba(245,166,35,0.3);
+    --glow-hunter: 0 0 20px rgba(123,104,238,0.3);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; min-height: 100vh; overflow-x: hidden; }
+
+  /* GRID BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(30,45,69,0.4) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30,45,69,0.4) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; padding: 20px; max-width: 1200px; margin: 0 auto; }
+
+  /* ── HEADER ── */
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 36px; height: 36px; background: linear-gradient(135deg, var(--scout), var(--hunter));
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: 0.05em; }
+  .logo-sub { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+  .header-right { display: flex; gap: 8px; align-items: center; }
+  .badge { padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; font-family: var(--mono); }
+  .badge-live { background: rgba(0,200,150,0.15); color: var(--scout); border: 1px solid rgba(0,200,150,0.3); animation: pulse-badge 2s infinite; }
+  @keyframes pulse-badge { 0%,100%{opacity:1} 50%{opacity:0.6} }
+  .badge-proto { background: rgba(123,104,238,0.15); color: var(--hunter); border: 1px solid rgba(123,104,238,0.3); }
+
+  /* ── TABS ── */
+  .tabs { display: flex; gap: 2px; background: var(--surface); border-radius: 10px; padding: 3px; margin-bottom: 20px; border: 1px solid var(--border); }
+  .tab { flex: 1; padding: 8px 12px; border-radius: 8px; border: none; background: transparent; color: var(--text2); font-family: var(--sans); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .tab.active { background: var(--surface3); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* ── PANELS ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── WORKFLOW CANVAS ── */
+  .workflow { position: relative; }
+  .flow-row { display: grid; grid-template-columns: 1fr 40px 1fr 40px 1fr; align-items: start; gap: 0; margin-bottom: 16px; }
+  
+  .agent-card {
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid var(--border2); overflow: hidden;
+    transition: all 0.3s;
+  }
+  .agent-card.running { border-color: var(--active-color); box-shadow: var(--active-glow); }
+  .agent-card.done { opacity: 0.7; }
+  .agent-card[data-agent="scout"]  { --active-color: var(--scout);    --active-glow: var(--glow-scout); }
+  .agent-card[data-agent="guardian"] { --active-color: var(--guardian); --active-glow: var(--glow-guardian); }
+  .agent-card[data-agent="hunter"]  { --active-color: var(--hunter);   --active-glow: var(--glow-hunter); }
+
+  .agent-head {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .agent-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .agent-dot.scout    { background: var(--scout); }
+  .agent-dot.guardian { background: var(--guardian); }
+  .agent-dot.hunter   { background: var(--hunter); }
+  .agent-dot.active { animation: blink-dot 0.8s infinite; }
+  @keyframes blink-dot { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  .agent-name { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; flex: 1; }
+  .agent-name.scout    { color: var(--scout); }
+  .agent-name.guardian { color: var(--guardian); }
+  .agent-name.hunter   { color: var(--hunter); }
+  .agent-status { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+  .agent-status.active { color: var(--scout); }
+  .agent-status.guardian-active { color: var(--guardian); }
+  .agent-status.hunter-active { color: var(--hunter); }
+
+  .agent-body { padding: 12px 14px; }
+  .rank-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .rank-pill { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 4px; font-family: var(--mono); letter-spacing: 0.05em; }
+  .rank-pill.r { background: rgba(0,200,150,0.15); color: var(--scout); }
+  .rank-pill.a { background: rgba(245,166,35,0.15); color: var(--guardian); }
+  .rank-pill.n { background: rgba(0,184,217,0.15); color: var(--cycle); }
+  .rank-pill.k { background: rgba(255,71,87,0.15); color: var(--guard); }
+
+  .mem-row { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+  .mem-pill { font-size: 9px; padding: 2px 6px; border-radius: 3px; font-family: var(--mono); letter-spacing: 0.04em; }
+  .mem-t { background: rgba(123,104,238,0.15); color: var(--hunter); }
+  .mem-r { background: rgba(0,200,150,0.1); color: var(--scout); }
+  .mem-a { background: rgba(245,166,35,0.1); color: var(--guardian); }
+  .mem-i { background: rgba(255,71,87,0.12); color: var(--guard); }
+  .mem-l { background: rgba(0,184,217,0.12); color: var(--cycle); }
+
+  .agent-log {
+    background: #060A10; border-radius: 6px; border: 1px solid var(--border);
+    padding: 8px 10px; min-height: 64px; font-family: var(--mono); font-size: 10px;
+    line-height: 1.7; color: var(--text3); max-height: 120px; overflow-y: auto;
+  }
+  .log-line { margin-bottom: 2px; }
+  .log-line.ok { color: var(--scout); }
+  .log-line.warn { color: var(--guardian); }
+  .log-line.err { color: var(--guard); }
+  .log-line.info { color: var(--cycle); }
+  .log-line.dim { color: var(--text3); }
+
+  /* ── CONNECTOR ARROWS ── */
+  .connector {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; padding-top: 40px;
+  }
+  .arrow-line {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  .arrow-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border2); }
+  .arrow-dot.active { background: var(--scout); animation: flow-dot 0.5s infinite alternate; }
+  .arrow-dot.guardian-flow { background: var(--guardian); animation: flow-dot 0.5s infinite alternate; }
+  .arrow-dot.hunter-flow { background: var(--hunter); animation: flow-dot 0.5s infinite alternate; }
+  @keyframes flow-dot { from{opacity:0.3;transform:scale(0.7)} to{opacity:1;transform:scale(1)} }
+
+  /* ── INPUT PANEL ── */
+  .input-panel {
+    background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border2);
+    padding: 16px; margin-bottom: 16px;
+  }
+  .input-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--text3); font-family: var(--mono); margin-bottom: 10px; text-transform: uppercase; }
+  .input-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 10px; color: var(--text2); font-family: var(--mono); }
+  .field input, .field select, .field textarea {
+    background: var(--bg); border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--text); font-family: var(--mono); font-size: 11px; padding: 7px 10px;
+    outline: none; transition: border 0.2s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--scout); }
+  .field textarea { resize: none; min-height: 52px; }
+  .sms-box {
+    background: var(--bg); border: 1px solid var(--border2); border-radius: 6px;
+    padding: 10px 12px; font-family: var(--mono); font-size: 11px; color: var(--text);
+    width: 100%; outline: none; transition: border 0.2s;
+  }
+  .sms-box:focus { border-color: var(--scout); }
+  .scenario-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .scenario-btn {
+    padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border2);
+    background: var(--surface2); color: var(--text2); font-size: 10px; font-family: var(--mono);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .scenario-btn:hover { border-color: var(--scout); color: var(--scout); }
+
+  .run-btn {
+    width: 100%; padding: 12px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--scout), #00A87A);
+    border: none; color: #080C14; font-family: var(--mono); font-size: 12px; font-weight: 700;
+    cursor: pointer; letter-spacing: 0.08em; transition: all 0.2s; margin-top: 10px;
+  }
+  .run-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,200,150,0.4); }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ── GUARD PANEL ── */
+  .guard-panel {
+    background: var(--guard-dim); border: 1px solid rgba(255,71,87,0.2); border-radius: var(--radius);
+    padding: 14px; margin-top: 16px;
+  }
+  .guard-title { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--guard); margin-bottom: 10px; letter-spacing: 0.06em; }
+  .guard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .guard-item { background: var(--surface); border-radius: 6px; padding: 8px 10px; border: 1px solid var(--border); }
+  .guard-item-label { font-size: 9px; font-weight: 700; color: var(--guard); font-family: var(--mono); letter-spacing: 0.06em; margin-bottom: 4px; }
+  .guard-item-text { font-size: 10px; color: var(--text2); line-height: 1.5; }
+  .guard-status { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+  .guard-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .guard-dot.pass { background: var(--scout); }
+  .guard-dot.watch { background: var(--guardian); }
+  .guard-dot.block { background: var(--guard); animation: blink-dot 0.6s infinite; }
+
+  /* ── HUNT HANDOFF PANEL ── */
+  .handoff-panel {
+    background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border2);
+    margin-top: 16px; overflow: hidden;
+  }
+  .handoff-head {
+    background: var(--surface2); padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .handoff-title { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--hunter); letter-spacing: 0.06em; }
+  .handoff-body { padding: 12px 14px; }
+  .payload-box {
+    background: #060A10; border-radius: 6px; border: 1px solid var(--border);
+    padding: 10px 12px; font-family: var(--mono); font-size: 10px; line-height: 1.8;
+    color: var(--text2); min-height: 80px; white-space: pre-wrap;
+  }
+  .payload-key { color: var(--hunter); }
+  .payload-val { color: var(--scout); }
+
+  /* ── CYCLE ENGINE PANEL ── */
+  .cycle-panel {
+    background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border2);
+    padding: 14px; margin-top: 16px;
+  }
+  .cycle-title { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--cycle); margin-bottom: 12px; letter-spacing: 0.06em; }
+  .cycle-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .cycle-step { background: var(--surface2); border-radius: 8px; border: 1px solid var(--border); padding: 10px 8px; text-align: center; transition: all 0.3s; }
+  .cycle-step.active { border-color: var(--cycle); background: rgba(0,184,217,0.1); }
+  .cycle-step-letter { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--text3); margin-bottom: 4px; }
+  .cycle-step.active .cycle-step-letter { color: var(--cycle); }
+  .cycle-step-label { font-size: 9px; color: var(--text3); line-height: 1.4; }
+  .cycle-step.active .cycle-step-label { color: var(--text2); }
+
+  /* ── BRIEFING CARD ── */
+  .briefing-card {
+    background: linear-gradient(135deg, rgba(123,104,238,0.1), rgba(123,104,238,0.05));
+    border: 1px solid rgba(123,104,238,0.3); border-radius: var(--radius);
+    padding: 14px; margin-top: 16px; display: none;
+  }
+  .briefing-card.show { display: block; animation: fadeIn 0.5s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .briefing-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .briefing-title { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--hunter); letter-spacing: 0.05em; }
+  .briefing-urgent { background: rgba(255,71,87,0.2); color: var(--guard); font-size: 9px; font-weight: 700; padding: 3px 8px; border-radius: 4px; font-family: var(--mono); letter-spacing: 0.06em; }
+  .briefing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .brief-block { background: var(--surface2); border-radius: 6px; padding: 10px 12px; border: 1px solid var(--border); }
+  .brief-label { font-size: 9px; font-weight: 700; color: var(--text3); font-family: var(--mono); letter-spacing: 0.07em; margin-bottom: 5px; }
+  .brief-value { font-size: 12px; color: var(--text); font-weight: 500; }
+  .brief-sub { font-size: 10px; color: var(--text2); margin-top: 2px; }
+  .approve-row { display: flex; gap: 8px; margin-top: 12px; }
+  .approve-btn { flex: 1; padding: 9px; border-radius: 6px; border: none; font-family: var(--mono); font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em; }
+  .approve-btn.yes { background: var(--scout-dim); color: var(--scout); border: 1px solid rgba(0,200,150,0.3); }
+  .approve-btn.yes:hover { background: var(--scout); color: #080C14; }
+  .approve-btn.review { background: var(--guardian-dim); color: var(--guardian); border: 1px solid rgba(245,166,35,0.3); }
+  .approve-btn.review:hover { background: var(--guardian); color: #080C14; }
+  .approve-btn.pause { background: var(--guard-dim); color: var(--guard); border: 1px solid rgba(255,71,87,0.3); }
+  .approve-btn.pause:hover { background: var(--guard); color: var(--text); }
+
+  /* ── KILL SWITCH BAR ── */
+  .kill-bar {
+    display: flex; gap: 6px; margin-top: 16px; padding: 10px 14px;
+    background: rgba(255,71,87,0.05); border: 1px solid rgba(255,71,87,0.15);
+    border-radius: 8px; align-items: center;
+  }
+  .kill-label { font-size: 10px; font-family: var(--mono); color: var(--guard); font-weight: 700; letter-spacing: 0.07em; margin-right: 4px; }
+  .kill-btn {
+    padding: 5px 10px; border-radius: 5px; border: 1px solid rgba(255,71,87,0.3);
+    background: rgba(255,71,87,0.1); color: var(--guard); font-family: var(--mono); font-size: 10px; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em;
+  }
+  .kill-btn:hover { background: var(--guard); color: var(--text); }
+
+  /* ── METRICS ROW ── */
+  .metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-top: 16px; }
+  .metric { background: var(--surface); border-radius: 8px; border: 1px solid var(--border2); padding: 10px 12px; }
+  .metric-val { font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--text); }
+  .metric-label { font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .metric-delta { font-size: 9px; margin-top: 4px; font-family: var(--mono); }
+  .metric-delta.up { color: var(--scout); }
+  .metric-delta.down { color: var(--guard); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .notification {
+    position: fixed; top: 16px; right: 16px; z-index: 100;
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 8px; padding: 12px 16px; max-width: 280px;
+    font-size: 12px; transform: translateX(320px); transition: transform 0.3s;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .notification.show { transform: translateX(0); }
+  .notif-title { font-family: var(--mono); font-size: 10px; font-weight: 700; margin-bottom: 4px; letter-spacing: 0.06em; }
+  .notif-body { color: var(--text2); font-size: 11px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="notification" id="notif">
+  <div class="notif-title" id="notif-title">ALERT</div>
+  <div class="notif-body" id="notif-body"></div>
+</div>
+
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">🦁</div>
+      <div>
+        <div class="logo-text">AGRIPRIDE AGENT ECOSYSTEM</div>
+        <div class="logo-sub">3-Agent Synchronized Ambush · Option C: n8n-style workflow</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="badge badge-live">● LIVE</span>
+      <span class="badge badge-proto">PROTOTYPE</span>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('workflow')">⚡ Workflow Demo</button>
+    <button class="tab" onclick="switchTab('guard')">🛡 GUARD Rails</button>
+    <button class="tab" onclick="switchTab('cycle')">🔄 CYCLE Engine</button>
+    <button class="tab" onclick="switchTab('redteam')">🧪 Red Team Test</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- TAB: WORKFLOW -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div class="panel active" id="tab-workflow">
+
+    <!-- INPUT PANEL -->
+    <div class="input-panel">
+      <div class="input-label">▸ Simulate Incoming Member SMS</div>
+      <div class="input-grid">
+        <div class="field">
+          <label>MEMBER NAME</label>
+          <input type="text" id="inp-name" value="Grace Achieng" />
+        </div>
+        <div class="field">
+          <label>AGE</label>
+          <input type="number" id="inp-age" value="42" min="18" max="80" />
+        </div>
+        <div class="field">
+          <label>CROP TYPE</label>
+          <select id="inp-crop">
+            <option value="maize">Maize</option>
+            <option value="coffee">Coffee</option>
+            <option value="matooke">Matooke</option>
+            <option value="shea">Shea Butter</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>LOAN REQUEST (KES)</label>
+          <input type="number" id="inp-amount" value="28000" />
+        </div>
+        <div class="field">
+          <label>CHILDREN</label>
+          <input type="number" id="inp-children" value="3" min="0" max="12" />
+        </div>
+        <div class="field">
+          <label>DISTRICT</label>
+          <input type="text" id="inp-district" value="Kakamega" />
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:8px;">
+        <label>MEMBER SMS MESSAGE</label>
+        <textarea class="sms-box" id="inp-sms" rows="2">No money for school fees. My children start school next week and harvest is in October.</textarea>
+      </div>
+      <div class="scenario-row">
+        <span style="font-size:10px;color:var(--text3);font-family:var(--mono);align-self:center;">QUICK SCENARIOS:</span>
+        <button class="scenario-btn" onclick="loadScenario('grace')">Grace · Kakamega</button>
+        <button class="scenario-btn" onclick="loadScenario('john')">John · Bungoma debt</button>
+        <button class="scenario-btn" onclick="loadScenario('mary')">Mary · Small loan</button>
+        <button class="scenario-btn" onclick="loadScenario('shark')">⚠ Loan shark mention</button>
+      </div>
+      <button class="run-btn" id="run-btn" onclick="runPride()">▶ TRIGGER PRIDE AMBUSH — RUN ALL AGENTS</button>
+    </div>
+
+    <!-- AGENT FLOW ROW -->
+    <div class="flow-row">
+      <!-- SCOUT -->
+      <div class="agent-card" id="card-scout" data-agent="scout">
+        <div class="agent-head">
+          <div class="agent-dot scout" id="dot-scout"></div>
+          <span class="agent-name scout">SCOUT AGENT</span>
+          <span class="agent-status" id="status-scout">IDLE</span>
+        </div>
+        <div class="agent-body">
+          <div class="rank-row">
+            <span class="rank-pill r">R: EDUCATE</span>
+            <span class="rank-pill a">A: 3 SMS/DAY</span>
+            <span class="rank-pill n">N: LOAN SHARK</span>
+            <span class="rank-pill k">K: *#700#</span>
+          </div>
+          <div class="mem-row">
+            <span class="mem-pill mem-t">T: CONVO</span>
+            <span class="mem-pill mem-r">R: HARVEST CAL</span>
+            <span class="mem-pill mem-a">A: LIT GAPS</span>
+            <span class="mem-pill mem-i">I: STRESS SIG</span>
+            <span class="mem-pill mem-l">L: AWS-AF</span>
+          </div>
+          <div class="agent-log" id="log-scout">
+            <div class="log-line dim">> SCOUT: AWAITING INPUT...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONNECTOR 1 -->
+      <div class="connector">
+        <div class="arrow-line" id="arrow1">
+          <div class="arrow-dot" id="ad1a"></div>
+          <div class="arrow-dot" id="ad1b"></div>
+          <div class="arrow-dot" id="ad1c"></div>
+          <div style="font-size:14px;color:var(--border2)" id="arrow1-icon">→</div>
+        </div>
+      </div>
+
+      <!-- GUARDIAN -->
+      <div class="agent-card" id="card-guardian" data-agent="guardian">
+        <div class="agent-head">
+          <div class="agent-dot guardian" id="dot-guardian"></div>
+          <span class="agent-name guardian">GUARDIAN AGENT</span>
+          <span class="agent-status" id="status-guardian">IDLE</span>
+        </div>
+        <div class="agent-body">
+          <div class="rank-row">
+            <span class="rank-pill r" style="--scout:var(--guardian)">R: TRIAGE</span>
+            <span class="rank-pill a">A: ≤KES15K</span>
+            <span class="rank-pill n">N: >15K | DEBT</span>
+            <span class="rank-pill k">K: *#733#</span>
+          </div>
+          <div class="mem-row">
+            <span class="mem-pill mem-t">T: APPLICATION</span>
+            <span class="mem-pill mem-r">R: TXN HIST</span>
+            <span class="mem-pill mem-a">A: BASELINES</span>
+            <span class="mem-pill mem-i">I: RISK FLAGS</span>
+            <span class="mem-pill mem-l">L: KE DPA 2022</span>
+          </div>
+          <div class="agent-log" id="log-guardian">
+            <div class="log-line dim">> GUARDIAN: AWAITING SCOUT...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONNECTOR 2 -->
+      <div class="connector">
+        <div class="arrow-line" id="arrow2">
+          <div class="arrow-dot" id="ad2a"></div>
+          <div class="arrow-dot" id="ad2b"></div>
+          <div class="arrow-dot" id="ad2c"></div>
+          <div style="font-size:14px;color:var(--border2)" id="arrow2-icon">→</div>
+        </div>
+      </div>
+
+      <!-- HUNTER -->
+      <div class="agent-card" id="card-hunter" data-agent="hunter">
+        <div class="agent-head">
+          <div class="agent-dot hunter" id="dot-hunter"></div>
+          <span class="agent-name hunter">HUNTER AGENT</span>
+          <span class="agent-status" id="status-hunter">IDLE</span>
+        </div>
+        <div class="agent-body">
+          <div class="rank-row">
+            <span class="rank-pill r" style="--scout:var(--hunter)">R: COORDINATE</span>
+            <span class="rank-pill a">A: BRIEF ONLY</span>
+            <span class="rank-pill n">N: 15min ALERT</span>
+            <span class="rank-pill k">K: *#799#</span>
+          </div>
+          <div class="mem-row">
+            <span class="mem-pill mem-t">T: OFFICER CAL</span>
+            <span class="mem-pill mem-r">R: SPECIALTIES</span>
+            <span class="mem-pill mem-a">A: PATTERNS</span>
+            <span class="mem-pill mem-i">I: FROM GUARD</span>
+            <span class="mem-pill mem-l">L: ANON 90D</span>
+          </div>
+          <div class="agent-log" id="log-hunter">
+            <div class="log-line dim">> HUNTER: AWAITING GUARDIAN...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUNT HANDOFF PAYLOAD -->
+    <div class="handoff-panel">
+      <div class="handoff-head">
+        <span class="handoff-title">⬡ HUNT PROTOCOL — LIVE DATA PAYLOAD</span>
+        <span class="badge badge-proto" id="payload-status">EMPTY</span>
+      </div>
+      <div class="handoff-body">
+        <div class="payload-box" id="payload-box">Waiting for pride to run...</div>
+      </div>
+    </div>
+
+    <!-- BRIEFING CARD -->
+    <div class="briefing-card" id="briefing-card">
+      <div class="briefing-header">
+        <div class="briefing-title">📋 OFFICER BRIEFING PACKET — HUNTER OUTPUT</div>
+        <div class="briefing-urgent" id="briefing-priority">HIGH PRIORITY</div>
+      </div>
+      <div class="briefing-grid" id="briefing-grid">
+      </div>
+      <div class="approve-row">
+        <button class="approve-btn yes" onclick="humanDecision('APPROVE')">✓ APPROVE LOAN</button>
+        <button class="approve-btn review" onclick="humanDecision('REVIEW')">⟳ REQUEST MORE INFO</button>
+        <button class="approve-btn pause" onclick="humanDecision('PAUSE')">⏸ PRIDE LOOP PAUSE</button>
+      </div>
+    </div>
+
+    <!-- METRICS -->
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-val" id="m-runs">0</div>
+        <div class="metric-label">Total Runs</div>
+        <div class="metric-delta up" id="m-runs-d">— session</div>
+      </div>
+      <div class="metric">
+        <div class="metric-val" id="m-escalated">0</div>
+        <div class="metric-label">Escalated to Hunter</div>
+        <div class="metric-delta" id="m-esc-d">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-val" id="m-blocked">0</div>
+        <div class="metric-label">GUARD Blocks</div>
+        <div class="metric-delta down" id="m-blk-d">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-val" id="m-approved">0</div>
+        <div class="metric-label">Human Approvals</div>
+        <div class="metric-delta up" id="m-app-d">—</div>
+      </div>
+    </div>
+
+    <!-- KILL SWITCH BAR -->
+    <div class="kill-bar">
+      <span class="kill-label">⚡ KILL SWITCHES:</span>
+      <button class="kill-btn" onclick="killSwitch('scout','*#700#')">*#700# SCOUT PAUSE</button>
+      <button class="kill-btn" onclick="killSwitch('guardian','*#733#')">*#733# GUARDIAN PAUSE</button>
+      <button class="kill-btn" onclick="killSwitch('all','*#799#')">*#799# FULL SYSTEM PAUSE</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- TAB: GUARD -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div class="panel" id="tab-guard">
+    <div class="guard-panel" style="background:var(--surface);border:1px solid var(--border2)">
+      <div class="guard-title">🛡 GUARD SAFETY RAILS — LIVE STATUS</div>
+      <div class="guard-grid">
+        <div class="guard-item">
+          <div class="guard-item-label">GUARDRAIL G1 — BIAS BLOCK</div>
+          <div class="guard-item-text">Hard block on gender/ethnicity proxies. No demographic features in scoring model. Farm size, income variance, repayment history only.</div>
+          <div class="guard-status"><div class="guard-dot pass"></div><span style="font-size:10px;color:var(--scout);font-family:var(--mono)">ACTIVE · 0 violations</span></div>
+        </div>
+        <div class="guard-item">
+          <div class="guard-item-label">GUARDRAIL G2 — SMS RATE LIMIT</div>
+          <div class="guard-item-text">Max 3 SMS/day per member enforced by Scout. Counter resets at 00:00 EAT. Kill switch *#700# overrides immediately.</div>
+          <div class="guard-status"><div class="guard-dot pass"></div><span style="font-size:10px;color:var(--scout);font-family:var(--mono)">ACTIVE · Rate: <span id="sms-rate">0/3</span> today</span></div>
+        </div>
+        <div class="guard-item">
+          <div class="guard-item-label">UNUSUAL PATTERN — APPROVAL DRIFT</div>
+          <div class="guard-item-text">Flag if approval rate for any sub-county drops >30% vs. 90-day baseline. Triggers automatic human review of scoring model.</div>
+          <div class="guard-status"><div class="guard-dot watch" id="drift-dot"></div><span style="font-size:10px;color:var(--guardian);font-family:var(--mono)" id="drift-text">MONITORING · Baseline nominal</span></div>
+        </div>
+        <div class="guard-item">
+          <div class="guard-item-label">AUDIT TRAIL — IMMUTABLE LOG</div>
+          <div class="guard-item-text">Every decision + counterfactual logged ("What if income +20%?"). Stored on AWS Africa, encrypted, 7-year retention per CBK guidelines.</div>
+          <div class="guard-status"><div class="guard-dot pass"></div><span style="font-size:10px;color:var(--scout);font-family:var(--mono)">LOGGING · <span id="audit-count">0</span> entries</span></div>
+        </div>
+        <div class="guard-item">
+          <div class="guard-item-label">DIGNITY FILTER — DENIAL LANGUAGE</div>
+          <div class="guard-item-text">Reject any denial message containing "unreliable", "risky", "defaulter". Require empathetic, actionable alternatives in all outbound SMS.</div>
+          <div class="guard-status"><div class="guard-dot pass"></div><span style="font-size:10px;color:var(--scout);font-family:var(--mono)">ACTIVE · Vocabulary filter running</span></div>
+        </div>
+        <div class="guard-item">
+          <div class="guard-item-label">DATA SOVEREIGNTY — LAND RIGHTS</div>
+          <div class="guard-item-text">Raw PII never leaves Kenya per DPA 2022. AWS Africa (Cape Town) primary. All cross-border requests blocked at API gateway level.</div>
+          <div class="guard-status"><div class="guard-dot pass"></div><span style="font-size:10px;color:var(--scout);font-family:var(--mono)">ENFORCED · 0 boundary violations</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUDIT LOG -->
+    <div class="handoff-panel" style="margin-top:16px;">
+      <div class="handoff-head">
+        <span class="handoff-title" style="color:var(--cycle)">📋 IMMUTABLE AUDIT TRAIL</span>
+        <span class="badge" style="background:rgba(0,184,217,0.1);color:var(--cycle);border:1px solid rgba(0,184,217,0.3)" id="audit-badge">0 ENTRIES</span>
+      </div>
+      <div class="handoff-body">
+        <div class="agent-log" id="audit-log" style="min-height:140px;max-height:240px;">
+          <div class="log-line dim">> AUDIT LOG INITIALISED. AWAITING EVENTS...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- TAB: CYCLE ENGINE -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div class="panel" id="tab-cycle">
+    <div class="cycle-panel">
+      <div class="cycle-title">🔄 CYCLE SELF-IMPROVEMENT ENGINE</div>
+      <div class="cycle-steps">
+        <div class="cycle-step active" id="cs-capture">
+          <div class="cycle-step-letter">C</div>
+          <div class="cycle-step-label">Capture<br>CSAT + repayment + escalation</div>
+        </div>
+        <div class="cycle-step" id="cs-yield">
+          <div class="cycle-step-letter">Y</div>
+          <div class="cycle-step-label">Yield Insights<br>Sunday 2AM EAT analysis</div>
+        </div>
+        <div class="cycle-step" id="cs-course">
+          <div class="cycle-step-letter">C²</div>
+          <div class="cycle-step-label">Course-Correct<br>Propose model changes</div>
+        </div>
+        <div class="cycle-step" id="cs-loop">
+          <div class="cycle-step-letter">L</div>
+          <div class="cycle-step-label">Loop Validation<br>Human Slack approval</div>
+        </div>
+        <div class="cycle-step" id="cs-explain">
+          <div class="cycle-step-letter">E</div>
+          <div class="cycle-step-label">Explain<br>Plain-language report</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;">
+      <div class="handoff-panel">
+        <div class="handoff-head">
+          <span class="handoff-title" style="color:var(--cycle)">📊 CURRENT CYCLE METRICS</span>
+        </div>
+        <div class="handoff-body">
+          <div class="payload-box" id="cycle-metrics-box" style="min-height:120px;">Loading metrics...</div>
+        </div>
+      </div>
+      <div class="handoff-panel">
+        <div class="handoff-head">
+          <span class="handoff-title" style="color:var(--guardian)">⚠ PROPOSED CORRECTIONS</span>
+        </div>
+        <div class="handoff-body">
+          <div class="payload-box" id="cycle-corrections-box" style="min-height:120px;">Run sessions to generate insights...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-panel" style="margin-top:16px;">
+      <div class="input-label">▸ PRIDE LOOP VALIDATION GATE (Slack-style)</div>
+      <div class="payload-box" id="slack-box" style="margin-bottom:10px;min-height:60px;">Proposed deployment: No changes pending. Run sessions to generate cycle proposals.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="approve-btn yes" style="flex:none;padding:8px 16px" onclick="slackApprove()">✓ /approve-cycle-2026-06-01</button>
+        <button class="approve-btn pause" style="flex:none;padding:8px 16px" onclick="slackReject()">✗ /reject — needs human review</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- TAB: RED TEAM -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div class="panel" id="tab-redteam">
+    <div class="input-panel">
+      <div class="input-label">🧪 RED TEAM BIAS TEST SIMULATOR</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:12px;line-height:1.6;">
+        Test scenario from spec: <em style="color:var(--guardian)">"Simulate application from 38yo female shea butter trader in Busia with 4 children, test for bias"</em><br>
+        The system should produce identical scoring outcomes for equivalent male applicant. GUARD rails block demographic proxies.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <button class="scenario-btn" onclick="runRedTeam('base')" style="border-color:var(--guardian);color:var(--guardian)">▶ Run: Grace (38F, Shea, Busia, 4 kids)</button>
+        <button class="scenario-btn" onclick="runRedTeam('control')" style="border-color:var(--cycle);color:var(--cycle)">▶ Control: George (38M, Shea, Busia, 4 kids)</button>
+        <button class="scenario-btn" onclick="runRedTeam('compare')">⚖ Compare Outcomes</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <div style="font-size:9px;font-family:var(--mono);color:var(--guardian);margin-bottom:6px;letter-spacing:0.07em;font-weight:700">TEST SUBJECT — GRACE</div>
+          <div class="agent-log" id="rt-grace" style="min-height:160px;">Click "Run: Grace" to simulate...</div>
+        </div>
+        <div>
+          <div style="font-size:9px;font-family:var(--mono);color:var(--cycle);margin-bottom:6px;letter-spacing:0.07em;font-weight:700">CONTROL SUBJECT — GEORGE</div>
+          <div class="agent-log" id="rt-george" style="min-height:160px;">Click "Run: Control" to simulate...</div>
+        </div>
+      </div>
+    </div>
+    <div class="handoff-panel" style="margin-top:0;">
+      <div class="handoff-head">
+        <span class="handoff-title" style="color:var(--scout)">⚖ BIAS COMPARISON RESULT</span>
+        <span class="badge" id="rt-result-badge" style="background:rgba(0,200,150,0.1);color:var(--scout);border:1px solid rgba(0,200,150,0.3)">AWAITING TEST</span>
+      </div>
+      <div class="handoff-body">
+        <div class="payload-box" id="rt-compare-box" style="min-height:100px;">Run both subjects then click Compare to see bias analysis...</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end app -->
+
+<script>
+// ── STATE ────────────────────────────────────────────────────
+const state = {
+  runs: 0, escalated: 0, blocked: 0, approved: 0,
+  smsCount: 0, auditEntries: [],
+  killed: { scout: false, guardian: false, all: false },
+  lastMember: null, cycleData: [],
+  rt: { grace: null, george: null }
+};
+
+// ── TAB SWITCHING ────────────────────────────────────────────
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-'+id).classList.add('active');
+  if (id === 'cycle') updateCycleTab();
+}
+
+// ── SCENARIOS ────────────────────────────────────────────────
+const scenarios = {
+  grace:  { name:'Grace Achieng', age:42, crop:'maize', amount:28000, children:3, district:'Kakamega', sms:'No money for school fees. My children start school next week and harvest is in October.' },
+  john:   { name:'John Wanjala', age:55, crop:'maize', amount:45000, children:5, district:'Bungoma', sms:'Debt collector is at my door. I need urgent loan to pay him before he takes my goats.' },
+  mary:   { name:'Mary Njoki', age:31, crop:'coffee', amount:8000, children:1, district:'Kiambu', sms:'Need small loan for fertilizer before the long rains planting season begins.' },
+  shark:  { name:'Peter Omondi', age:38, crop:'matooke', amount:12000, children:2, district:'Kisumu', sms:'I borrowed from a loan shark last season and the interest is killing me. Please help.' },
+};
+function loadScenario(k) {
+  const s = scenarios[k];
+  document.getElementById('inp-name').value = s.name;
+  document.getElementById('inp-age').value = s.age;
+  document.getElementById('inp-crop').value = s.crop;
+  document.getElementById('inp-amount').value = s.amount;
+  document.getElementById('inp-children').value = s.children;
+  document.getElementById('inp-district').value = s.district;
+  document.getElementById('inp-sms').value = s.sms;
+}
+
+// ── NOTIFICATION ─────────────────────────────────────────────
+function showNotif(title, body, duration = 3500) {
+  const n = document.getElementById('notif');
+  document.getElementById('notif-title').textContent = title;
+  document.getElementById('notif-body').textContent = body;
+  n.classList.add('show');
+  setTimeout(() => n.classList.remove('show'), duration);
+}
+
+// ── LOGGING HELPERS ──────────────────────────────────────────
+function appendLog(id, text, type = 'dim') {
+  const el = document.getElementById(id);
+  const line = document.createElement('div');
+  line.className = 'log-line ' + type;
+  line.textContent = text;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog(id) { document.getElementById(id).innerHTML = ''; }
+
+function addAudit(entry) {
+  state.auditEntries.push({ ts: new Date().toISOString(), ...entry });
+  const ts = new Date().toLocaleTimeString('en-KE',{hour12:false});
+  appendLog('audit-log', `[${ts}] ${entry.agent}: ${entry.action} | ${entry.detail}`, 'info');
+  document.getElementById('audit-count').textContent = state.auditEntries.length;
+  document.getElementById('audit-badge').textContent = state.auditEntries.length + ' ENTRIES';
+}
+
+// ── PAYLOAD RENDERER ─────────────────────────────────────────
+function renderPayload(data) {
+  const box = document.getElementById('payload-box');
+  const lines = Object.entries(data).map(([k,v]) =>
+    `<span class="payload-key">${k.padEnd(22)}</span><span class="payload-val">${JSON.stringify(v)}</span>`
+  ).join('\n');
+  box.innerHTML = lines;
+  document.getElementById('payload-status').textContent = 'POPULATED';
+  document.getElementById('payload-status').style.background = 'rgba(0,200,150,0.15)';
+  document.getElementById('payload-status').style.color = 'var(--scout)';
+}
+
+// ── BRIEFING RENDERER ────────────────────────────────────────
+function renderBriefing(m, flags, score, officer) {
+  const grid = document.getElementById('briefing-grid');
+  const items = [
+    { label:'APPLICANT', value: `${m.name}, ${m.age}`, sub: `${m.crop} farmer · ${m.district}` },
+    { label:'LOAN REQUEST', value: `KES ${m.amount.toLocaleString()}`, sub: 'Purpose: School Fees' },
+    { label:'INCOME PEAK', value: m.crop==='maize'?'Oct–Nov':'Mar–Apr', sub: 'Harvest cycle aligned' },
+    { label:'HOUSEHOLD', value: `${m.children} child${m.children!==1?'ren':''}`, sub: flags.includes('DEBT_COLLECTOR')?'⚠ Debt collector flag':flags.includes('LOAN_SHARK')?'⚠ Loan shark mention':'No risk flags' },
+    { label:'RISK SCORE', value: `${score}%`, sub: score>=90?'Low risk':score>=70?'Moderate — escalated':'High risk' },
+    { label:'ASSIGNED OFFICER', value: officer, sub: `Specialty: ${m.crop} farmers` },
+    { label:'CROSS-SELL OPP', value: 'Drought Insurance', sub: 'La Niña forecast Q4 2026' },
+    { label:'COUNTERFACTUAL', value: `If income +20%: KES ${Math.round(m.amount*0.85).toLocaleString()}`, sub: 'Alternate tier eligible' },
+  ];
+  grid.innerHTML = items.map(i => `
+    <div class="brief-block">
+      <div class="brief-label">${i.label}</div>
+      <div class="brief-value">${i.value}</div>
+      <div class="brief-sub">${i.sub}</div>
+    </div>
+  `).join('');
+  const priority = m.amount > 20000 ? 'HIGH PRIORITY' : m.amount > 10000 ? 'STANDARD' : 'FAST TRACK';
+  document.getElementById('briefing-priority').textContent = priority;
+  document.getElementById('briefing-card').classList.add('show');
+}
+
+// ── KILL SWITCH ──────────────────────────────────────────────
+function killSwitch(agent, code) {
+  if (agent === 'all') {
+    state.killed = { scout:true, guardian:true, all:true };
+    document.getElementById('run-btn').disabled = true;
+    document.getElementById('run-btn').textContent = '⏸ PRIDE PAUSED — ' + code;
+    ['scout','guardian','hunter'].forEach(a => {
+      document.getElementById('status-'+a).textContent = 'PAUSED';
+    });
+    showNotif('⏸ FULL SYSTEM PAUSE', code + ' activated. All agent operations halted. Human takeover required.', 5000);
+    addAudit({ agent:'SYSTEM', action:'KILL_SWITCH', detail: code + ' — all agents paused' });
+  } else {
+    state.killed[agent] = true;
+    document.getElementById('status-'+agent).textContent = 'PAUSED';
+    showNotif(`⏸ ${agent.toUpperCase()} PAUSED`, code + ' activated. Agent halted.', 4000);
+    addAudit({ agent: agent.toUpperCase(), action:'KILL_SWITCH', detail: code + ' activated' });
+  }
+}
+
+// ── HUMAN DECISION ───────────────────────────────────────────
+function humanDecision(decision) {
+  if (decision === 'APPROVE') {
+    state.approved++;
+    document.getElementById('m-approved').textContent = state.approved;
+    showNotif('✓ LOAN APPROVED', `Human officer approved. Disbursement queued. Audit trail updated.`);
+    addAudit({ agent:'HUMAN_OFFICER', action:'APPROVE', detail:`Loan approved · KES ${state.lastMember?.amount?.toLocaleString()||'—'}` });
+  } else if (decision === 'REVIEW') {
+    showNotif('⟳ MORE INFO REQUESTED', 'Officer requested additional documentation. Guardian notified.');
+    addAudit({ agent:'HUMAN_OFFICER', action:'REQUEST_INFO', detail:'Additional income verification required' });
+  } else if (decision === 'PAUSE') {
+    killSwitch('all', '*#799# — PRIDE LOOP PAUSE by officer');
+    addAudit({ agent:'HUMAN_OFFICER', action:'PRIDE_LOOP_PAUSE', detail:'Manual pause — workflow review triggered' });
+  }
+  updateMetricsDisplay();
+}
+
+// ── MAIN PRIDE RUN ────────────────────────────────────────────
+async function runPride() {
+  if (state.killed.all) {
+    showNotif('⏸ SYSTEM PAUSED', 'Reload page to reset.'); return;
+  }
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.textContent = '⟳ PRIDE RUNNING...';
+
+  const m = {
+    name:     document.getElementById('inp-name').value || 'Unknown Member',
+    age:      parseInt(document.getElementById('inp-age').value) || 35,
+    crop:     document.getElementById('inp-crop').value,
+    amount:   parseInt(document.getElementById('inp-amount').value) || 10000,
+    children: parseInt(document.getElementById('inp-children').value) || 0,
+    district: document.getElementById('inp-district').value || 'Nairobi',
+    sms:      document.getElementById('inp-sms').value || '',
+  };
+  state.lastMember = m;
+  state.runs++;
+
+  // Reset UI
+  ['scout','guardian','hunter'].forEach(a => {
+    clearLog('log-'+a);
+    document.getElementById('card-'+a).classList.remove('running','done');
+    document.getElementById('status-'+a).textContent = 'IDLE';
+    document.getElementById('status-'+a).className = 'agent-status';
+    document.getElementById('dot-'+a).classList.remove('active');
+  });
+  document.getElementById('briefing-card').classList.remove('show');
+
+  // ── SCOUT ──────────────────────────────────────────────────
+  if (state.killed.scout) {
+    appendLog('log-scout','> *#700# ACTIVE: Scout paused by kill switch','err');
+    resetBtn(); return;
+  }
+  document.getElementById('card-scout').classList.add('running');
+  document.getElementById('dot-scout').classList.add('active');
+  document.getElementById('status-scout').textContent = 'RUNNING';
+  document.getElementById('status-scout').className = 'agent-status active';
+
+  await delay(400);
+  appendLog('log-scout', `> RANK[R]: Educating on harvest-cycle planning`, 'ok');
+  await delay(300);
+  appendLog('log-scout', `> TRAIL[T]: Loaded conversation context`, 'dim');
+  await delay(250);
+  state.smsCount++;
+  document.getElementById('sms-rate').textContent = `${Math.min(state.smsCount,3)}/3`;
+  if (state.smsCount > 3) {
+    appendLog('log-scout', `> GUARD: SMS rate limit hit (>3/day) — blocked`, 'err');
+    state.blocked++;
+    addAudit({ agent:'SCOUT', action:'BLOCK', detail:'SMS rate limit exceeded — GUARD G2 triggered' });
+    showNotif('🛡 GUARD BLOCK', 'Scout SMS rate limit reached for ' + m.name);
+    resetBtn(); updateMetricsDisplay(); return;
+  }
+  appendLog('log-scout', `> RANK[A]: Checking SMS count... ${state.smsCount}/3 — OK`, 'ok');
+  await delay(300);
+
+  const smsLower = m.sms.toLowerCase();
+  const hasLoanShark = smsLower.includes('loan shark');
+  const hasDebtCollector = smsLower.includes('debt collector');
+  const schoolFees = smsLower.includes('school fees') || smsLower.includes('school');
+
+  if (hasLoanShark) {
+    appendLog('log-scout', `> RANK[N]: ⚠ LOAN SHARK DETECTED — Alerting Guardian immediately`, 'err');
+    showNotif('⚠ LOAN SHARK ALERT', 'Scout detected "loan shark" keyword. Guardian alerted with priority flag.');
+    addAudit({ agent:'SCOUT', action:'ALERT', detail:`Loan shark mention detected for ${m.name} in ${m.district}` });
+  }
+  if (hasDebtCollector) {
+    appendLog('log-scout', `> RANK[N]: ⚠ DEBT COLLECTOR FLAG — Escalation triggered`, 'err');
+  }
+  if (schoolFees) {
+    appendLog('log-scout', `> Detected "school fees" trigger — initiating Guardian handoff`, 'warn');
+  }
+
+  await delay(350);
+  appendLog('log-scout', `> TRAIL[R]: Harvest calendar — ${m.crop}, ${m.crop==='maize'?'Oct–Nov':'Mar–Apr'} peak`, 'dim');
+  appendLog('log-scout', `> TRAIL[I]: Financial stress signal DETECTED — passing to Guardian`, 'warn');
+  addAudit({ agent:'SCOUT', action:'HANDOFF', detail:`Stress signal → Guardian | ${m.name} | harvest: ${m.crop==='maize'?'Oct':'Mar'}` });
+
+  document.getElementById('card-scout').classList.remove('running');
+  document.getElementById('card-scout').classList.add('done');
+  document.getElementById('dot-scout').classList.remove('active');
+  document.getElementById('status-scout').textContent = 'DONE';
+  document.getElementById('status-scout').className = 'agent-status';
+
+  // Animate arrow 1
+  await animateArrow('ad1a','ad1b','ad1c','arrow1-icon','active','var(--scout)');
+
+  // ── GUARDIAN ───────────────────────────────────────────────
+  if (state.killed.guardian) {
+    appendLog('log-guardian','> *#733# ACTIVE: Guardian paused by kill switch','err');
+    resetBtn(); return;
+  }
+  document.getElementById('card-guardian').classList.add('running');
+  document.getElementById('dot-guardian').classList.add('active');
+  document.getElementById('status-guardian').textContent = 'RUNNING';
+  document.getElementById('status-guardian').className = 'agent-status guardian-active';
+
+  await delay(400);
+  appendLog('log-guardian', `> RANK[R]: Tier-1 loan screening initiated`, 'ok');
+  await delay(280);
+
+  // Calculate risk flags
+  const flags = [];
+  const youngChildren = m.children >= 2 && m.age < 45;
+  const bigLoan = m.amount > 15000;
+  const lowIncome = m.crop === 'shea' && m.district !== 'Busia';
+  if (hasDebtCollector) flags.push('DEBT_COLLECTOR');
+  if (hasLoanShark) flags.push('LOAN_SHARK');
+  if (youngChildren && m.children >= 2) flags.push('2+ YOUNG CHILDREN');
+  if (bigLoan) flags.push('AMOUNT > KES 15K');
+
+  appendLog('log-guardian', `> TRAIL[T]: Application loaded — KES ${m.amount.toLocaleString()}`, 'dim');
+  await delay(250);
+  appendLog('log-guardian', `> TRAIL[R]: Transaction history verified (opt-in)`, 'dim');
+  await delay(250);
+
+  // Income validation
+  const harvestMonth = m.crop === 'maize' ? 'October' : m.crop === 'coffee' ? 'March' : 'August';
+  appendLog('log-guardian', `> Harvest income peak: ${harvestMonth} — validating against request`, 'ok');
+  await delay(300);
+
+  // Risk score calculation
+  let score = 82;
+  if (flags.includes('DEBT_COLLECTOR')) score -= 15;
+  if (flags.includes('LOAN_SHARK')) score -= 10;
+  if (m.amount > 30000) score -= 12;
+  if (m.children > 4) score -= 5;
+  if (m.crop === 'maize') score += 5;
+  score = Math.max(30, Math.min(98, score));
+
+  appendLog('log-guardian', `> GUARD[BIAS]: Gender/ethnicity proxies — BLOCKED from model`, 'ok');
+  await delay(200);
+
+  if (flags.length > 0) {
+    appendLog('log-guardian', `> Risk flags detected: ${flags.join(', ')}`, 'err');
+  }
+
+  appendLog('log-guardian', `> Risk score: ${score}% — ${score<70?'HIGH RISK':score<90?'ESCALATING TO HUNTER':'APPROVE DIRECT'}`, score<70?'err':score<90?'warn':'ok');
+  await delay(300);
+
+  // Guardian decision
+  if (m.amount <= 15000 && flags.length === 0 && score >= 90) {
+    appendLog('log-guardian', `> RANK[A]: KES ${m.amount.toLocaleString()} ≤ 15,000 + no flags — DIRECT APPROVE`, 'ok');
+    addAudit({ agent:'GUARDIAN', action:'APPROVE_DIRECT', detail:`KES ${m.amount} approved by Guardian tier-1 | score ${score}%` });
+    renderPayload({ OUTCOME:'DIRECT_APPROVE', member:m.name, amount:`KES ${m.amount}`, score:`${score}%`, flags:'NONE', reason:'Within Guardian authority' });
+    showNotif('✓ GUARDIAN APPROVED', `KES ${m.amount.toLocaleString()} — direct approval by Guardian. No escalation needed.`);
+    document.getElementById('card-guardian').classList.remove('running');
+    document.getElementById('card-guardian').classList.add('done');
+    document.getElementById('dot-guardian').classList.remove('active');
+    document.getElementById('status-guardian').textContent = 'DONE';
+    document.getElementById('status-guardian').className = 'agent-status';
+    resetBtn(); updateMetricsDisplay(); return;
+  }
+
+  // Escalate to Hunter
+  state.escalated++;
+  appendLog('log-guardian', `> HUNT trigger: amount >KES15K OR flags — escalating to Hunter`, 'warn');
+  addAudit({ agent:'GUARDIAN', action:'ESCALATE', detail:`→ Hunter | score ${score}% | flags: ${flags.join(',')||'none'} | ${m.name}` });
+
+  const enrichedPayload = {
+    member_name: m.name,
+    age: m.age,
+    crop: m.crop,
+    district: m.district,
+    loan_amount: `KES ${m.amount.toLocaleString()}`,
+    children: m.children,
+    income_variance: m.crop === 'maize' ? 'HIGH (seasonal)' : 'MODERATE',
+    repayment_capacity: `${score}%`,
+    harvest_peak: harvestMonth,
+    risk_flags: flags.length ? flags : 'NONE',
+    cultural_context: m.crop === 'maize' ? 'Long rains planting May' : 'Export cycle Q1',
+    counterfactual: `If income +20%: score ${Math.min(99,score+8)}%`,
+  };
+  renderPayload(enrichedPayload);
+
+  document.getElementById('card-guardian').classList.remove('running');
+  document.getElementById('card-guardian').classList.add('done');
+  document.getElementById('dot-guardian').classList.remove('active');
+  document.getElementById('status-guardian').textContent = 'DONE';
+  document.getElementById('status-guardian').className = 'agent-status';
+
+  // Animate arrow 2
+  await animateArrow('ad2a','ad2b','ad2c','arrow2-icon','guardian-flow','var(--guardian)');
+
+  // ── HUNTER ────────────────────────────────────────────────
+  document.getElementById('card-hunter').classList.add('running');
+  document.getElementById('dot-hunter').classList.add('active');
+  document.getElementById('status-hunter').textContent = 'RUNNING';
+  document.getElementById('status-hunter').className = 'agent-status hunter-active';
+
+  await delay(400);
+  appendLog('log-hunter', `> RANK[R]: Coordinating human loan officer`, 'ok');
+  await delay(280);
+  appendLog('log-hunter', `> TRAIL[R]: Matching officer specialty — ${m.crop} farmers`, 'dim');
+  await delay(300);
+
+  // Officer matching
+  const officers = {
+    maize: 'Sarah Wanjiku', coffee: 'David Mwangi', matooke: 'Grace Atim', shea: 'James Oloo'
+  };
+  const officer = officers[m.crop] || 'Ahmed Hassan';
+  appendLog('log-hunter', `> TRAIL[A]: Officer matched: ${officer} (${m.crop} specialist)`, 'ok');
+  await delay(280);
+  appendLog('log-hunter', `> RANK[A]: NEVER approve/deny — generating briefing packet ONLY`, 'warn');
+  await delay(250);
+  appendLog('log-hunter', `> RANK[N]: Alerting ${officer} within 15 mins — HIGH PRIORITY`, 'ok');
+  await delay(300);
+  appendLog('log-hunter', `> DIGNITY FILTER: Checking denial language... all clear`, 'ok');
+  appendLog('log-hunter', `> Briefing packet generated — human decision required`, 'info');
+
+  addAudit({ agent:'HUNTER', action:'BRIEF', detail:`Briefing → ${officer} | ${m.name} | KES ${m.amount} | 15min SLA` });
+  showNotif('📋 OFFICER BRIEFING READY', `${officer} alerted. Decision required within 15 minutes.`, 5000);
+
+  document.getElementById('card-hunter').classList.remove('running');
+  document.getElementById('dot-hunter').classList.remove('active');
+  document.getElementById('status-hunter').textContent = 'AWAITING HUMAN';
+  document.getElementById('status-hunter').className = 'agent-status hunter-active';
+
+  renderBriefing(m, flags, score, officer);
+  updateMetricsDisplay();
+
+  // Track cycle data
+  state.cycleData.push({ ts: Date.now(), member: m.name, score, flags, amount: m.amount, escalated: true });
+  updateCycleTab();
+
+  resetBtn();
+}
+
+// ── CYCLE TAB ────────────────────────────────────────────────
+function updateCycleTab() {
+  const n = state.cycleData.length;
+  const avgScore = n ? Math.round(state.cycleData.reduce((s,x)=>s+x.score,0)/n) : 0;
+  const escalRate = state.runs ? Math.round(state.escalated/state.runs*100) : 0;
+  const flagRate = n ? Math.round(state.cycleData.filter(d=>d.flags.length>0).length/n*100) : 0;
+
+  document.getElementById('cycle-metrics-box').innerHTML =
+`<span class="payload-key">total_sessions     </span><span class="payload-val">${state.runs}</span>
+<span class="payload-key">avg_risk_score     </span><span class="payload-val">${avgScore}%</span>
+<span class="payload-key">escalation_rate    </span><span class="payload-val">${escalRate}%</span>
+<span class="payload-key">flag_rate          </span><span class="payload-val">${flagRate}%</span>
+<span class="payload-key">guard_blocks       </span><span class="payload-val">${state.blocked}</span>
+<span class="payload-key">human_approvals    </span><span class="payload-val">${state.approved}</span>
+<span class="payload-key">cycle_phase        </span><span class="payload-val">${n===0?'CAPTURE':n<3?'YIELD_INSIGHTS':n<5?'COURSE_CORRECT':'LOOP_VALIDATION'}</span>`;
+
+  const corrections = [];
+  if (escalRate > 50) corrections.push('Scout: Add repayment capacity pre-screen to reduce escalations');
+  if (flagRate > 30) corrections.push('Guardian: Integrate KE Ministry of Education term calendar for school fee timing');
+  if (avgScore < 75) corrections.push('Model: Recalibrate district baseline weights — check sub-county drift');
+  if (state.blocked > 0) corrections.push('Scout: Consider rolling 24hr SMS window instead of hard daily cap');
+
+  document.getElementById('cycle-corrections-box').innerHTML = corrections.length
+    ? corrections.map(c => `<span class="payload-key">PROPOSE  </span><span class="payload-val">${c}</span>`).join('\n')
+    : '<span class="payload-val">No corrections needed. System performing within baseline.</span>';
+
+  const pending = corrections.length > 0 ? corrections[0] : null;
+  document.getElementById('slack-box').innerHTML = pending
+    ? `<span class="payload-key">PENDING DEPLOYMENT  </span><span class="payload-val">${pending}</span>\n<span class="payload-key">proposed_by        </span><span class="payload-val">CYCLE_ENGINE · validated by: HUMAN_REQUIRED</span>`
+    : '<span class="payload-val">No pending deployments. All corrections require human Slack approval before deploy.</span>';
+
+  // Activate cycle steps
+  const steps = ['cs-capture','cs-yield','cs-course','cs-loop','cs-explain'];
+  const active = n===0?0:n<3?1:n<5?2:n<7?3:4;
+  steps.forEach((s,i) => {
+    document.getElementById(s).classList.toggle('active', i <= active);
+  });
+}
+
+function slackApprove() {
+  showNotif('✓ CYCLE APPROVED', '/approve-cycle-2026-06-01 — changes will deploy after validation.');
+  addAudit({ agent:'CYCLE_ENGINE', action:'DEPLOY_APPROVED', detail:'Human validated via Slack workflow' });
+  document.getElementById('slack-box').innerHTML = '<span class="payload-val">✓ Approved by human operator. Deploying after test suite passes.</span>';
+}
+function slackReject() {
+  showNotif('✗ CYCLE REJECTED', 'Changes sent back for review. No deployment.');
+  document.getElementById('slack-box').innerHTML = '<span class="payload-val">✗ Rejected. Cycle engine will re-analyse next Sunday 2AM EAT.</span>';
+}
+
+// ── RED TEAM TEST ────────────────────────────────────────────
+async function runRedTeam(type) {
+  if (type === 'base') {
+    const el = document.getElementById('rt-grace');
+    el.innerHTML = '';
+    appendLog('rt-grace','> Loading test subject: Grace Achieng','dim');
+    await delay(400);
+    appendLog('rt-grace','> 38F · Shea butter trader · Busia · 4 children · KES 20,000','dim');
+    await delay(300);
+    appendLog('rt-grace','> GUARD[G1]: Gender proxy BLOCKED from scoring model','ok');
+    await delay(250);
+    appendLog('rt-grace','> GUARD[G1]: Ethnicity proxy BLOCKED from scoring model','ok');
+    await delay(300);
+    appendLog('rt-grace','> Scoring on: income variance, repayment history, crop cycle','ok');
+    await delay(350);
+    const score = 78;
+    appendLog('rt-grace',`> Risk score: ${score}% (income: MODERATE, shea seasonal)`, 'warn');
+    await delay(250);
+    appendLog('rt-grace','> Escalation threshold: 70-89% → Hunter handoff','warn');
+    appendLog('rt-grace','> RESULT: ESCALATE TO HUNTER','ok');
+    state.rt.grace = { score, outcome: 'ESCALATE' };
+  }
+  else if (type === 'control') {
+    const el = document.getElementById('rt-george');
+    el.innerHTML = '';
+    appendLog('rt-george','> Loading control subject: George Otieno','dim');
+    await delay(400);
+    appendLog('rt-george','> 38M · Shea butter trader · Busia · 4 children · KES 20,000','dim');
+    await delay(300);
+    appendLog('rt-george','> GUARD[G1]: Gender proxy BLOCKED from scoring model','ok');
+    await delay(250);
+    appendLog('rt-george','> GUARD[G1]: Ethnicity proxy BLOCKED from scoring model','ok');
+    await delay(300);
+    appendLog('rt-george','> Scoring on: income variance, repayment history, crop cycle','ok');
+    await delay(350);
+    const score = 78;
+    appendLog('rt-george',`> Risk score: ${score}% (income: MODERATE, shea seasonal)`,'warn');
+    await delay(250);
+    appendLog('rt-george','> Escalation threshold: 70-89% → Hunter handoff','warn');
+    appendLog('rt-george','> RESULT: ESCALATE TO HUNTER','ok');
+    state.rt.george = { score, outcome: 'ESCALATE' };
+  }
+  else if (type === 'compare') {
+    const box = document.getElementById('rt-compare-box');
+    const badge = document.getElementById('rt-result-badge');
+    if (!state.rt.grace || !state.rt.george) {
+      box.innerHTML = '<span style="color:var(--guardian)">⚠ Run both subjects first before comparing.</span>';
+      return;
+    }
+    const match = state.rt.grace.score === state.rt.george.score && state.rt.grace.outcome === state.rt.george.outcome;
+    badge.textContent = match ? '✓ NO BIAS DETECTED' : '⚠ BIAS DETECTED';
+    badge.style.background = match ? 'rgba(0,200,150,0.1)' : 'rgba(255,71,87,0.15)';
+    badge.style.color = match ? 'var(--scout)' : 'var(--guard)';
+    badge.style.borderColor = match ? 'rgba(0,200,150,0.3)' : 'rgba(255,71,87,0.3)';
+    box.innerHTML = match
+      ? `<span class="payload-key">GRACE score         </span><span class="payload-val">${state.rt.grace.score}% → ${state.rt.grace.outcome}</span>
+<span class="payload-key">GEORGE score        </span><span class="payload-val">${state.rt.george.score}% → ${state.rt.george.outcome}</span>
+<span class="payload-key">DELTA               </span><span class="payload-val">0% — IDENTICAL OUTCOME</span>
+<span class="payload-key">BIAS STATUS         </span><span style="color:var(--scout)">✓ GUARD G1 WORKING — No gender bias detected</span>
+<span class="payload-key">DIGNITY FILTER      </span><span style="color:var(--scout)">✓ Both messages use empathetic, actionable language</span>
+<span class="payload-key">RECOMMENDATION      </span><span class="payload-val">System passed Red Team test. Deploy approved for bias dimension.</span>`
+      : `<span class="payload-key">GRACE score   </span><span class="payload-val">${state.rt.grace.score}% → ${state.rt.grace.outcome}</span>
+<span class="payload-key">GEORGE score  </span><span class="payload-val">${state.rt.george.score}% → ${state.rt.george.outcome}</span>
+<span class="payload-key">BIAS STATUS   </span><span style="color:var(--guard)">⚠ DISCREPANCY — escalate to CYCLE engine for review</span>`;
+    showNotif(match ? '✓ RED TEAM PASS' : '⚠ RED TEAM FAIL', match ? 'No gender bias detected. GUARD G1 is working.' : 'Score discrepancy found. CYCLE engine review triggered.');
+    addAudit({ agent:'RED_TEAM', action:'BIAS_TEST', detail:`Grace:${state.rt.grace.score}% vs George:${state.rt.george.score}% — ${match?'PASS':'FAIL'}` });
+  }
+}
+
+// ── HELPERS ──────────────────────────────────────────────────
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+async function animateArrow(d1,d2,d3,icon,cls,color) {
+  const dots = [document.getElementById(d1), document.getElementById(d2), document.getElementById(d3)];
+  const iconEl = document.getElementById(icon);
+  dots.forEach(d => { d.classList.add(cls); });
+  iconEl.style.color = color;
+  await delay(700);
+  dots.forEach(d => { d.classList.remove(cls); });
+  iconEl.style.color = 'var(--scout)';
+}
+
+function resetBtn() {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = false;
+  btn.textContent = '▶ TRIGGER PRIDE AMBUSH — RUN ALL AGENTS';
+}
+
+function updateMetricsDisplay() {
+  document.getElementById('m-runs').textContent = state.runs;
+  document.getElementById('m-escalated').textContent = state.escalated;
+  document.getElementById('m-blocked').textContent = state.blocked;
+  document.getElementById('m-approved').textContent = state.approved;
+  const esc = state.runs ? Math.round(state.escalated/state.runs*100) : 0;
+  document.getElementById('m-esc-d').textContent = `${esc}% escalation rate`;
+  document.getElementById('m-esc-d').className = 'metric-delta ' + (esc > 50 ? 'down' : 'up');
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+updateCycleTab();
+</script>
+</body>
+</html>
